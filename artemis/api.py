@@ -21,6 +21,7 @@ from artemis.modules.base.runtime_configuration_registry import (
 from artemis.modules.classifier import Classifier
 from artemis.producer import create_tasks
 from artemis.reporting.base.language import Language
+from artemis.reporting.status_message import translate_status_message
 from artemis.task_utils import (
     get_analysis_num_finished_tasks,
     get_analysis_num_in_progress_tasks,
@@ -163,9 +164,10 @@ def get_task_results(
     page_size: int = 100,
     analysis_id: Optional[str] = None,
     search: Optional[str] = None,
+    language: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
     """Return raw results of the scanning tasks."""
-    return db.get_paginated_task_results(
+    results = db.get_paginated_task_results(
         start=(page - 1) * page_size,
         length=page_size,
         ordering=[ColumnOrdering(column_name="created_at", ascending=True)],
@@ -173,6 +175,13 @@ def get_task_results(
         analysis_id=analysis_id,
         task_filter=TaskFilter.INTERESTING if only_interesting else None,
     ).data
+
+    if language:
+        language_enum = Language(language)
+        for item in results:
+            item["status_message"] = translate_status_message(item.get("status_reason"), language_enum)
+
+    return results
 
 
 @router.post("/stop-and-delete-analysis", dependencies=[Depends(verify_api_token)])
